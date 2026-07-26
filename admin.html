@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบแจ้งซ่อมบำรุง - แอดมิน / ช่างเทคนิค</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Sarabun', sans-serif; }
+    .status-pending { background-color: #9CA3AF; color: white; }
+    .status-progress { background-color: #3B82F6; color: white; }
+    .status-done { background-color: #10B981; color: white; }
+    .priority-high { color: #EF4444; font-weight: 700; }
+    .priority-med { color: #F59E0B; font-weight: 600; }
+    .priority-low { color: #6B7280; }
+    .modal-backdrop { background: rgba(0,0,0,0.55); }
+    .bar-fill { transition: width 0.5s ease; }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+  <!-- Login Modal -->
+  <div id="loginModal" class="fixed inset-0 modal-backdrop z-50 flex items-center justify-center">
+    <div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-md mx-4">
+      <div class="text-center mb-6">
+        <div class="w-16 h-16 bg-orange-500 rounded-full flex items-center justify-center mx-auto mb-3 text-white text-2xl">🔐</div>
+        <h2 class="text-2xl font-bold text-gray-800">เข้าสู่ระบบแอดมิน</h2>
+        <p class="text-gray-500 text-sm mt-1">กรุณาใส่ชื่อผู้ใช้และรหัสผ่าน</p>
+      </div>
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Username</label>
+          <input type="text" id="loginUser" autocomplete="username"
+                 class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none"
+                 placeholder="Username">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+          <input type="password" id="loginPass" autocomplete="current-password"
+                 class="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-400 outline-none"
+                 placeholder="Password">
+        </div>
+        <p id="loginError" class="text-red-500 text-sm hidden">ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง</p>
+        <button type="submit" class="w-full bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 rounded-xl transition">
+          เข้าสู่ระบบ
+        </button>
+      </form>
+      <div class="mt-4 text-center">
+        <a href="index.html" class="text-sm text-gray-500 hover:text-orange-500">← กลับหน้าผู้ใช้งาน</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Admin Content -->
+  <div id="adminContent" class="hidden">
+    <!-- Header -->
+    <header class="bg-white shadow-md">
+      <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 bg-orange-500 rounded-lg flex items-center justify-center text-white shadow">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg font-bold text-gray-800">แอดมิน / ช่างเทคนิค</h1>
+            <p class="text-xs text-gray-500">บริษัท ซ่อมบำรุง อินดัสทรี จำกัด</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openReports()" class="text-sm bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg transition flex items-center gap-1">
+            <span>📊</span> รายงาน
+          </button>
+          <button onclick="openTechManager()" class="text-sm bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg transition flex items-center gap-1">
+            <span>👥</span> จัดการช่าง
+          </button>
+          <button onclick="openLineSettings()" class="text-sm bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition flex items-center gap-1">
+            <span>💬</span> ตั้งค่า LINE
+          </button>
+          <a href="index.html" class="text-sm text-gray-600 hover:text-orange-500 px-2">หน้าผู้ใช้งาน</a>
+          <button onclick="logout()" class="text-sm bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg transition">ออกจากระบบ</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-6">
+      <!-- KPI Cards -->
+      <section class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div class="bg-white rounded-xl shadow p-5 border-l-4 border-blue-500">
+          <p class="text-sm text-gray-500">งานทั้งหมด</p>
+          <p id="kpiTotal" class="text-3xl font-bold text-gray-800 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-xl shadow p-5 border-l-4 border-gray-400">
+          <p class="text-sm text-gray-500">รอรับงาน</p>
+          <p id="kpiPending" class="text-3xl font-bold text-gray-600 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-xl shadow p-5 border-l-4 border-blue-400">
+          <p class="text-sm text-gray-500">กำลังดำเนินการ</p>
+          <p id="kpiProgress" class="text-3xl font-bold text-blue-600 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-xl shadow p-5 border-l-4 border-green-500">
+          <p class="text-sm text-gray-500">เวลาเฉลี่ย (ชม.)</p>
+          <p id="kpiAvgTime" class="text-3xl font-bold text-green-600 mt-1">-</p>
+        </div>
+      </section>
+
+      <div class="flex flex-col lg:flex-row gap-6">
+        <!-- Sidebar Filters -->
+        <aside class="lg:w-64 flex-shrink-0">
+          <div class="bg-white rounded-xl shadow p-5 sticky top-4 space-y-4">
+            <h3 class="font-bold text-gray-800">🔍 กรอง & ค้นหา</h3>
+            
+            <!-- Global Search -->
+            <div>
+              <label class="block text-sm font-medium text-gray-600 mb-1">ค้นหาทั้งหมด</label>
+              <div class="relative">
+                <input type="text" id="globalSearch" oninput="renderTable()"
+                       class="w-full pl-9 pr-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-400 outline-none"
+                       placeholder="รหัส, ชื่อ, อุปกรณ์, รายละเอียด...">
+                <span class="absolute left-3 top-2.5 text-gray-400">🔎</span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-gray-600 mb-1">สถานะ</label>
+              <select id="filterStatus" onchange="renderTable()" class="w-full px-3 py-2 border rounded-lg text-sm bg-white">
+                <option value="">ทั้งหมด</option>
+                <option value="รอรับงาน">รอรับงาน</option>
+                <option value="กำลังดำเนินการ">กำลังดำเนินการ</option>
+                <option value="เสร็จสิ้น">เสร็จสิ้น</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-gray-600 mb-1">ความเร่งด่วน</label>
+              <select id="filterPriority" onchange="renderTable()" class="w-full px-3 py-2 border rounded-lg text-sm bg-white">
+                <option value="">ทั้งหมด</option>
+                <option value="สูง">สูง</option>
+                <option value="ปานกลาง">ปานกลาง</option>
+                <option value="ต่ำ">ต่ำ</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-gray-600 mb-1">ช่างผู้รับผิดชอบ</label>
+              <select id="filterTech" onchange="renderTable()" class="w-full px-3 py-2 border rounded-lg text-sm bg-white">
+                <option value="">ทั้งหมด</option>
+              </select>
+            </div>
+
+            <button onclick="clearFilters()" class="w-full text-sm text-gray-500 hover:text-gray-700 py-1.5 border border-dashed rounded-lg">
+              ล้างตัวกรองทั้งหมด
+            </button>
+
+            <hr>
+
+            <div class="space-y-2">
+              <button onclick="exportExcel()" class="w-full bg-green-600 hover:bg-green-700 text-white text-sm font-medium py-2.5 rounded-lg transition">
+                📥 ส่งออก Excel
+              </button>
+              <label class="w-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium py-2.5 rounded-lg transition cursor-pointer flex items-center justify-center">
+                📤 นำเข้า Excel
+                <input type="file" id="importExcel" accept=".xlsx,.xls" class="hidden" onchange="importExcel(event)">
+              </label>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Main Table -->
+        <section class="flex-1 bg-white rounded-xl shadow overflow-hidden">
+          <div class="px-5 py-4 border-b flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-bold text-gray-800">รายการคำขอซ่อมทั้งหมด</h2>
+              <p id="resultCount" class="text-xs text-gray-400 mt-0.5"></p>
+            </div>
+            <button onclick="renderTable()" class="text-sm text-blue-600 hover:underline">รีเฟรช</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-gray-50 text-gray-600">
+                <tr>
+                  <th class="px-4 py-3">รหัสงาน</th>
+                  <th class="px-4 py-3">วันที่แจ้ง</th>
+                  <th class="px-4 py-3">ผู้แจ้ง</th>
+                  <th class="px-4 py-3">รายละเอียด</th>
+                  <th class="px-4 py-3">ความเร่งด่วน</th>
+                  <th class="px-4 py-3">สถานะ</th>
+                  <th class="px-4 py-3">ช่าง</th>
+                  <th class="px-4 py-3 text-center">จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="taskTableBody" class="divide-y divide-gray-100"></tbody>
+            </table>
+            <p id="noTaskMsg" class="text-center text-gray-400 py-12 hidden">ไม่พบรายการ</p>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- ==================== REPORTS MODAL ==================== -->
+  <div id="reportsModal" class="fixed inset-0 modal-backdrop z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[92vh] overflow-hidden flex flex-col">
+      <div class="p-5 border-b flex items-center justify-between bg-white sticky top-0 z-10">
+        <h3 class="text-xl font-bold text-gray-800 flex items-center gap-2">
+          <span>📊</span> รายงานสรุปการซ่อมบำรุง
+        </h3>
+        <div class="flex items-center gap-2">
+          <button onclick="exportReportExcel()" class="text-sm bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded-lg">
+            📥 ส่งออกรายงาน
+          </button>
+          <button onclick="closeReports()" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+        </div>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1 space-y-6">
+        <!-- Summary Cards -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div class="bg-blue-50 rounded-xl p-4 text-center">
+            <p class="text-xs text-blue-600">งานทั้งหมด</p>
+            <p id="rptTotal" class="text-2xl font-bold text-blue-800">0</p>
+          </div>
+          <div class="bg-gray-50 rounded-xl p-4 text-center">
+            <p class="text-xs text-gray-500">รอรับงาน</p>
+            <p id="rptPending" class="text-2xl font-bold text-gray-700">0</p>
+          </div>
+          <div class="bg-blue-50 rounded-xl p-4 text-center">
+            <p class="text-xs text-blue-500">กำลังดำเนินการ</p>
+            <p id="rptProgress" class="text-2xl font-bold text-blue-600">0</p>
+          </div>
+          <div class="bg-green-50 rounded-xl p-4 text-center">
+            <p class="text-xs text-green-600">เสร็จสิ้น</p>
+            <p id="rptDone" class="text-2xl font-bold text-green-700">0</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- By Status -->
+          <div class="bg-white border rounded-xl p-4">
+            <h4 class="font-semibold text-gray-800 mb-4">สัดส่วนตามสถานะ</h4>
+            <div id="rptStatusBars" class="space-y-3"></div>
+          </div>
+
+          <!-- By Priority -->
+          <div class="bg-white border rounded-xl p-4">
+            <h4 class="font-semibold text-gray-800 mb-4">สัดส่วนตามความเร่งด่วน</h4>
+            <div id="rptPriorityBars" class="space-y-3"></div>
+          </div>
+        </div>
+
+        <!-- By Technician -->
+        <div class="bg-white border rounded-xl p-4">
+          <h4 class="font-semibold text-gray-800 mb-4">สรุปตามช่างผู้รับผิดชอบ</h4>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-gray-50 text-gray-600">
+                <tr>
+                  <th class="px-3 py-2">ช่าง</th>
+                  <th class="px-3 py-2 text-center">งานทั้งหมด</th>
+                  <th class="px-3 py-2 text-center">รอรับงาน</th>
+                  <th class="px-3 py-2 text-center">กำลังทำ</th>
+                  <th class="px-3 py-2 text-center">เสร็จสิ้น</th>
+                  <th class="px-3 py-2 text-center">เวลาเฉลี่ย (ชม.)</th>
+                </tr>
+              </thead>
+              <tbody id="rptTechBody" class="divide-y"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- By Department -->
+        <div class="bg-white border rounded-xl p-4">
+          <h4 class="font-semibold text-gray-800 mb-4">สรุปตามแผนกผู้แจ้ง</h4>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-gray-50 text-gray-600">
+                <tr>
+                  <th class="px-3 py-2">แผนก</th>
+                  <th class="px-3 py-2 text-center">จำนวนงาน</th>
+                  <th class="px-3 py-2 text-center">เร่งด่วนสูง</th>
+                  <th class="px-3 py-2 text-center">เสร็จสิ้นแล้ว</th>
+                </tr>
+              </thead>
+              <tbody id="rptDeptBody" class="divide-y"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Recent Completed -->
+        <div class="bg-white border rounded-xl p-4">
+          <h4 class="font-semibold text-gray-800 mb-4">งานที่เสร็จล่าสุด 10 รายการ</h4>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-gray-50 text-gray-600">
+                <tr>
+                  <th class="px-3 py-2">รหัสงาน</th>
+                  <th class="px-3 py-2">อุปกรณ์</th>
+                  <th class="px-3 py-2">ช่าง</th>
+                  <th class="px-3 py-2">เวลาที่ใช้</th>
+                  <th class="px-3 py-2">เสร็จเมื่อ</th>
+                </tr>
+              </thead>
+              <tbody id="rptRecentBody" class="divide-y"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Technician Manager Modal ==================== -->
+  <div id="techManagerModal" class="fixed inset-0 modal-backdrop z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
+      <div class="p-5 border-b flex items-center justify-between bg-white sticky top-0">
+        <h3 class="text-xl font-bold text-gray-800 flex items-center gap-2">
+          <span>👥</span> จัดการช่าง / ผู้ใช้งาน
+        </h3>
+        <button onclick="closeTechManager()" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+      </div>
+      <div class="p-5 overflow-y-auto flex-1">
+        <div class="bg-purple-50 border border-purple-100 rounded-xl p-4 mb-5">
+          <h4 class="font-semibold text-purple-800 mb-3">เพิ่มช่างใหม่</h4>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs text-gray-600 mb-1">ชื่อช่าง <span class="text-red-500">*</span></label>
+              <input type="text" id="newTechName" class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-purple-400 outline-none" placeholder="เช่น ช่างสมปอง">
+            </div>
+            <div>
+              <label class="block text-xs text-gray-600 mb-1">เบอร์โทร</label>
+              <input type="text" id="newTechPhone" class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-purple-400 outline-none" placeholder="08x-xxx-xxxx">
+            </div>
+            <div>
+              <label class="block text-xs text-gray-600 mb-1">หมายเหตุ / แผนก</label>
+              <input type="text" id="newTechNote" class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-purple-400 outline-none" placeholder="เช่น ช่างไฟฟ้า">
+            </div>
+          </div>
+          <div class="mt-3 flex justify-end">
+            <button onclick="addTechnician()" class="bg-purple-600 hover:bg-purple-700 text-white text-sm font-medium px-5 py-2 rounded-lg transition">+ เพิ่มช่าง</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-gray-50 text-gray-600">
+              <tr>
+                <th class="px-4 py-3">#</th>
+                <th class="px-4 py-3">ชื่อช่าง</th>
+                <th class="px-4 py-3">เบอร์โทร</th>
+                <th class="px-4 py-3">หมายเหตุ</th>
+                <th class="px-4 py-3">LINE Token</th>
+                <th class="px-4 py-3 text-center">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="techTableBody" class="divide-y divide-gray-100"></tbody>
+          </table>
+          <p id="noTechMsg" class="text-center text-gray-400 py-8 hidden">ยังไม่มีช่างในระบบ</p>
+        </div>
+      </div>
+      <div class="p-4 border-t bg-gray-50 flex justify-end">
+        <button onclick="closeTechManager()" class="px-5 py-2.5 border rounded-xl hover:bg-gray-100 text-sm">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Technician Modal -->
+  <div id="editTechModal" class="fixed inset-0 modal-backdrop z-[60] hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md">
+      <h3 class="text-lg font-bold text-gray-800 mb-4">แก้ไขข้อมูลช่าง</h3>
+      <input type="hidden" id="editTechId">
+      <div class="space-y-3">
+        <div>
+          <label class="block text-sm text-gray-600 mb-1">ชื่อช่าง</label>
+          <input type="text" id="editTechName" class="w-full px-4 py-2.5 border rounded-xl focus:ring-2 focus:ring-purple-400 outline-none">
+        </div>
+        <div>
+          <label class="block text-sm text-gray-600 mb-1">เบอร์โทร</label>
+          <input type="text" id="editTechPhone" class="w-full px-4 py-2.5 border rounded-xl focus:ring-2 focus:ring-purple-400 outline-none">
+        </div>
+        <div>
+          <label class="block text-sm text-gray-600 mb-1">หมายเหตุ / แผนก</label>
+          <input type="text" id="editTechNote" class="w-full px-4 py-2.5 border rounded-xl focus:ring-2 focus:ring-purple-400 outline-none">
+        </div>
+      </div>
+      <div class="flex gap-3 mt-5">
+        <button onclick="saveEditTechnician()" class="flex-1 bg-purple-600 hover:bg-purple-700 text-white font-bold py-2.5 rounded-xl">บันทึก</button>
+        <button onclick="closeEditTechModal()" class="px-5 py-2.5 border rounded-xl hover:bg-gray-50">ยกเลิก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LINE Settings Modal -->
+  <div id="lineSettingsModal" class="fixed inset-0 modal-backdrop z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+      <div class="p-6 border-b flex items-center justify-between sticky top-0 bg-white">
+        <h3 class="text-xl font-bold text-gray-800 flex items-center gap-2">
+          <span class="text-green-500">💬</span> ตั้งค่า LINE Notify
+        </h3>
+        <button onclick="closeLineSettings()" class="text-gray-400 hover:text-gray-600 text-2xl">&times;</button>
+      </div>
+      <div class="p-6 space-y-6">
+        <div class="bg-blue-50 border border-blue-200 rounded-xl p-4 text-sm text-blue-800">
+          <p class="font-semibold mb-2">📌 วิธีรับ LINE Notify Token</p>
+          <ol class="list-decimal list-inside space-y-1 text-blue-700">
+            <li>เข้า <a href="https://notify-bot.line.me/th/" target="_blank" class="underline font-medium">https://notify-bot.line.me/th/</a></li>
+            <li>ล็อกอินด้วยบัญชี LINE ของช่างแต่ละคน</li>
+            <li>กด "Generate token" → ตั้งชื่อ → เลือกกลุ่มหรือแชท 1:1</li>
+            <li>คัดลอก Token มาวางในช่องด้านล่าง</li>
+          </ol>
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-1">Token หลัก</label>
+          <input type="text" id="lineTokenDefault" class="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-green-400 outline-none font-mono text-sm" placeholder="ใส่ LINE Notify Token หลัก">
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-gray-700 mb-3">Token แยกตามช่าง</label>
+          <div class="space-y-3" id="techTokenList"></div>
+        </div>
+        <div class="border-t pt-5">
+          <label class="block text-sm font-medium text-gray-700 mb-1">URL ของ Backend / Google Apps Script</label>
+          <input type="text" id="lineProxyUrl" class="w-full px-4 py-3 border rounded-xl focus:ring-2 focus:ring-green-400 outline-none text-sm" placeholder="https://script.google.com/macros/s/xxxxx/exec">
+        </div>
+        <div class="bg-gray-50 rounded-xl p-4">
+          <label class="block text-sm font-medium text-gray-700 mb-2">ทดสอบการส่ง</label>
+          <div class="flex gap-2">
+            <select id="testTechSelect" class="flex-1 px-3 py-2 border rounded-lg text-sm bg-white"><option value="">ใช้ Token หลัก</option></select>
+            <button onclick="testLineNotify()" class="bg-green-600 hover:bg-green-700 text-white px-5 py-2 rounded-lg text-sm font-medium">ส่งข้อความทดสอบ</button>
+          </div>
+          <p id="testResult" class="text-sm mt-2 hidden"></p>
+        </div>
+      </div>
+      <div class="p-6 border-t bg-gray-50 flex justify-end gap-3 sticky bottom-0">
+        <button onclick="closeLineSettings()" class="px-5 py-2.5 border rounded-xl hover:bg-gray-100">ยกเลิก</button>
+        <button onclick="saveLineSettings()" class="bg-green-600 hover:bg-green-700 text-white font-bold px-6 py-2.5 rounded-xl">บันทึกการตั้งค่า</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Assign Modal -->
+  <div id="assignModal" class="fixed inset-0 modal-backdrop z-50 hidden flex items-center justify-center">
+    <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md mx-4">
+      <h3 class="text-xl font-bold text-gray-800 mb-4">มอบหมายงาน</h3>
+      <p class="text-sm text-gray-600 mb-1">รหัสงาน: <span id="assignJobId" class="font-mono font-semibold"></span></p>
+      <p class="text-sm text-gray-500 mb-4" id="assignJobDesc"></p>
+      <label class="block text-sm font-medium text-gray-700 mb-1">เลือกช่างเทคนิค</label>
+      <select id="assignTechSelect" class="w-full px-4 py-3 border rounded-xl mb-4 bg-white"></select>
+      <label class="flex items-center gap-2 mb-5 cursor-pointer">
+        <input type="checkbox" id="autoSendLine" checked class="w-4 h-4 text-green-600">
+        <span class="text-sm text-gray-700">ส่งแจ้งเตือน LINE อัตโนมัติหลังมอบหมาย</span>
+      </label>
+      <div class="flex gap-3">
+        <button onclick="confirmAssign()" class="flex-1 bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 rounded-xl">มอบหมายงาน</button>
+        <button onclick="closeAssignModal()" class="px-5 py-3 border rounded-xl hover:bg-gray-50">ยกเลิก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Status Change Modal -->
+  <div id="statusModal" class="fixed inset-0 modal-backdrop z-50 hidden flex items-center justify-center">
+    <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-md mx-4">
+      <h3 class="text-xl font-bold text-gray-800 mb-4">เปลี่ยนสถานะ</h3>
+      <p class="text-sm text-gray-600 mb-4">รหัสงาน: <span id="statusJobId" class="font-mono font-semibold"></span></p>
+      <div class="space-y-2 mb-5">
+        <label class="flex items-center gap-3 p-3 border rounded-xl cursor-pointer hover:bg-gray-50">
+          <input type="radio" name="newStatus" value="รอรับงาน" class="w-4 h-4">
+          <span class="px-2 py-0.5 rounded text-xs status-pending">รอรับงาน</span>
+        </label>
+        <label class="flex items-center gap-3 p-3 border rounded-xl cursor-pointer hover:bg-gray-50">
+          <input type="radio" name="newStatus" value="กำลังดำเนินการ" class="w-4 h-4">
+          <span class="px-2 py-0.5 rounded text-xs status-progress">กำลังดำเนินการ</span>
+        </label>
+        <label class="flex items-center gap-3 p-3 border rounded-xl cursor-pointer hover:bg-gray-50">
+          <input type="radio" name="newStatus" value="เสร็จสิ้น" class="w-4 h-4">
+          <span class="px-2 py-0.5 rounded text-xs status-done">เสร็จสิ้น</span>
+        </label>
+      </div>
+      <div class="flex gap-3">
+        <button onclick="confirmStatusChange()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl">บันทึก</button>
+        <button onclick="closeStatusModal()" class="px-5 py-3 border rounded-xl hover:bg-gray-50">ยกเลิก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Image Modal -->
+  <div id="imgModal" class="fixed inset-0 modal-backdrop z-50 hidden flex items-center justify-center p-4" onclick="closeImgModal()">
+    <img id="imgModalSrc" class="max-w-full max-h-[90vh] rounded-lg shadow-2xl" onclick="event.stopPropagation()">
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-6 right-6 bg-gray-900 text-white px-5 py-3 rounded-xl shadow-lg z-50 hidden transition-all transform translate-y-4 opacity-0">
+    <span id="toastMsg"></span>
+  </div>
+
+  <script>
+    const VALID_USER = 'admin';
+    const VALID_PASS = 'admin123';
+    const DEFAULT_TECHS = [
+      { id: 't1', name: 'ช่างสมชาย', phone: '', note: 'ช่างทั่วไป' },
+      { id: 't2', name: 'ช่างสมหญิง', phone: '', note: 'ช่างทั่วไป' },
+      { id: 't3', name: 'ช่างวิชัย', phone: '', note: 'ช่างไฟฟ้า' },
+      { id: 't4', name: 'ช่างมานี', phone: '', note: 'ช่างเครื่องกล' }
+    ];
+
+    // ========== Auth ==========
+    function checkAuth() {
+      if (sessionStorage.getItem('isAdmin') === 'true') {
+        document.getElementById('loginModal').classList.add('hidden');
+        document.getElementById('adminContent').classList.remove('hidden');
+        ensureTechnicians();
+        populateAllTechSelects();
+        renderKPIs();
+        renderTable();
+      }
+    }
+    document.getElementById('loginForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (document.getElementById('loginUser').value.trim() === VALID_USER && document.getElementById('loginPass').value === VALID_PASS) {
+        sessionStorage.setItem('isAdmin', 'true');
+        document.getElementById('loginError').classList.add('hidden');
+        checkAuth();
+      } else {
+        document.getElementById('loginError').classList.remove('hidden');
+      }
+    });
+    function logout() { sessionStorage.removeItem('isAdmin'); location.reload(); }
+
+    // ========== Data ==========
+    function getRequests() { return JSON.parse(localStorage.getItem('repairRequests') || '[]'); }
+    function saveRequests(arr) { localStorage.setItem('repairRequests', JSON.stringify(arr)); }
+    function getTechnicians() { return JSON.parse(localStorage.getItem('technicians') || 'null'); }
+    function saveTechnicians(arr) { localStorage.setItem('technicians', JSON.stringify(arr)); }
+    function ensureTechnicians() { if (!getTechnicians()) saveTechnicians(DEFAULT_TECHS); }
+    function getTechNames() { return (getTechnicians() || []).map(t => t.name); }
+    function getLineSettings() { return JSON.parse(localStorage.getItem('lineSettings') || '{}'); }
+    function saveLineSettingsToStorage(obj) { localStorage.setItem('lineSettings', JSON.stringify(obj)); }
+
+    function showToast(msg, duration = 3000) {
+      const t = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => { t.classList.remove('opacity-0', 'translate-y-4'); t.classList.add('opacity-100', 'translate-y-0'); }, 10);
+      setTimeout(() => { t.classList.add('opacity-0', 'translate-y-4'); setTimeout(() => t.classList.add('hidden'), 300); }, duration);
+    }
+
+    // ========== Populate Selects ==========
+    function populateAllTechSelects() {
+      const names = getTechNames();
+      const filterSel = document.getElementById('filterTech');
+      const cur = filterSel.value;
+      filterSel.innerHTML = '<option value="">ทั้งหมด</option>';
+      names.forEach(n => filterSel.innerHTML += `<option value="${n}">${n}</option>`);
+      filterSel.innerHTML += '<option value="ยังไม่มอบหมาย">ยังไม่มอบหมาย</option>';
+      if (cur) filterSel.value = cur;
+
+      const assignSel = document.getElementById('assignTechSelect');
+      assignSel.innerHTML = '';
+      names.forEach(n => assignSel.innerHTML += `<option value="${n}">${n}</option>`);
+
+      const testSel = document.getElementById('testTechSelect');
+      const curT = testSel.value;
+      testSel.innerHTML = '<option value="">ใช้ Token หลัก</option>';
+      names.forEach(n => testSel.innerHTML += `<option value="${n}">${n}</option>`);
+      if (curT) testSel.value = curT;
+    }
+
+    function clearFilters() {
+      document.getElementById('globalSearch').value = '';
+      document.getElementById('filterStatus').value = '';
+      document.getElementById('filterPriority').value = '';
+      document.getElementById('filterTech').value = '';
+      renderTable();
+    }
+
+    // ========== REPORTS ==========
+    function openReports() {
+      const list = getRequests();
+      const total = list.length;
+      const pending = list.filter(r => r.status === 'รอรับงาน').length;
+      const progress = list.filter(r => r.status === 'กำลังดำเนินการ').length;
+      const done = list.filter(r => r.status === 'เสร็จสิ้น').length;
+
+      document.getElementById('rptTotal').textContent = total;
+      document.getElementById('rptPending').textContent = pending;
+      document.getElementById('rptProgress').textContent = progress;
+      document.getElementById('rptDone').textContent = done;
+
+      // Status bars
+      const statusData = [
+        { label: 'รอรับงาน', count: pending, color: 'bg-gray-400' },
+        { label: 'กำลังดำเนินการ', count: progress, color: 'bg-blue-500' },
+        { label: 'เสร็จสิ้น', count: done, color: 'bg-green-500' }
+      ];
+      document.getElementById('rptStatusBars').innerHTML = statusData.map(s => {
+        const pct = total ? Math.round(s.count / total * 100) : 0;
+        return `<div>
+          <div class="flex justify-between text-sm mb-1"><span>${s.label}</span><span class="font-medium">${s.count} (${pct}%)</span></div>
+          <div class="w-full bg-gray-100 rounded-full h-3"><div class="bar-fill ${s.color} h-3 rounded-full" style="width:${pct}%"></div></div>
+        </div>`;
+      }).join('');
+
+      // Priority bars
+      const high = list.filter(r => r.priority === 'สูง').length;
+      const med = list.filter(r => r.priority === 'ปานกลาง').length;
+      const low = list.filter(r => r.priority === 'ต่ำ').length;
+      const prioData = [
+        { label: 'สูง', count: high, color: 'bg-red-500' },
+        { label: 'ปานกลาง', count: med, color: 'bg-yellow-500' },
+        { label: 'ต่ำ', count: low, color: 'bg-gray-400' }
+      ];
+      document.getElementById('rptPriorityBars').innerHTML = prioData.map(s => {
+        const pct = total ? Math.round(s.count / total * 100) : 0;
+        return `<div>
+          <div class="flex justify-between text-sm mb-1"><span>${s.label}</span><span class="font-medium">${s.count} (${pct}%)</span></div>
+          <div class="w-full bg-gray-100 rounded-full h-3"><div class="bar-fill ${s.color} h-3 rounded-full" style="width:${pct}%"></div></div>
+        </div>`;
+      }).join('');
+
+      // By Technician
+      const techNames = getTechNames();
+      const techStats = {};
+      techNames.forEach(n => techStats[n] = { total: 0, pending: 0, progress: 0, done: 0, hours: [], });
+      techStats['(ยังไม่มอบหมาย)'] = { total: 0, pending: 0, progress: 0, done: 0, hours: [] };
+
+      list.forEach(r => {
+        const key = r.technician || '(ยังไม่มอบหมาย)';
+        if (!techStats[key]) techStats[key] = { total: 0, pending: 0, progress: 0, done: 0, hours: [] };
+        techStats[key].total++;
+        if (r.status === 'รอรับงาน') techStats[key].pending++;
+        if (r.status === 'กำลังดำเนินการ') techStats[key].progress++;
+        if (r.status === 'เสร็จสิ้น') {
+          techStats[key].done++;
+          if (r.completedAt && r.createdAt) {
+            techStats[key].hours.push((new Date(r.completedAt) - new Date(r.createdAt)) / 3600000);
+          }
+        }
+      });
+
+      document.getElementById('rptTechBody').innerHTML = Object.entries(techStats)
+        .filter(([, s]) => s.total > 0)
+        .sort((a, b) => b[1].total - a[1].total)
+        .map(([name, s]) => {
+          const avg = s.hours.length ? (s.hours.reduce((a, b) => a + b, 0) / s.hours.length).toFixed(1) : '-';
+          return `<tr class="hover:bg-gray-50">
+            <td class="px-3 py-2 font-medium">${name}</td>
+            <td class="px-3 py-2 text-center">${s.total}</td>
+            <td class="px-3 py-2 text-center text-gray-500">${s.pending}</td>
+            <td class="px-3 py-2 text-center text-blue-600">${s.progress}</td>
+            <td class="px-3 py-2 text-center text-green-600">${s.done}</td>
+            <td class="px-3 py-2 text-center">${avg}</td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="6" class="text-center text-gray-400 py-4">ไม่มีข้อมูล</td></tr>';
+
+      // By Department
+      const deptStats = {};
+      list.forEach(r => {
+        const d = r.department || 'ไม่ระบุ';
+        if (!deptStats[d]) deptStats[d] = { total: 0, high: 0, done: 0 };
+        deptStats[d].total++;
+        if (r.priority === 'สูง') deptStats[d].high++;
+        if (r.status === 'เสร็จสิ้น') deptStats[d].done++;
+      });
+      document.getElementById('rptDeptBody').innerHTML = Object.entries(deptStats)
+        .sort((a, b) => b[1].total - a[1].total)
+        .map(([name, s]) => `<tr class="hover:bg-gray-50">
+          <td class="px-3 py-2 font-medium">${name}</td>
+          <td class="px-3 py-2 text-center">${s.total}</td>
+          <td class="px-3 py-2 text-center text-red-600">${s.high}</td>
+          <td class="px-3 py-2 text-center text-green-600">${s.done}</td>
+        </tr>`).join('') || '<tr><td colspan="4" class="text-center text-gray-400 py-4">ไม่มีข้อมูล</td></tr>';
+
+      // Recent completed
+      const recent = list
+        .filter(r => r.status === 'เสร็จสิ้น' && r.completedAt)
+        .sort((a, b) => new Date(b.completedAt) - new Date(a.completedAt))
+        .slice(0, 10);
+      document.getElementById('rptRecentBody').innerHTML = recent.map(r => {
+        const hours = r.createdAt ? ((new Date(r.completedAt) - new Date(r.createdAt)) / 3600000).toFixed(1) + ' ชม.' : '-';
+        const doneDate = new Date(r.completedAt).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+        return `<tr class="hover:bg-gray-50">
+          <td class="px-3 py-2 font-mono text-xs">${r.id}</td>
+          <td class="px-3 py-2">${r.equipment}</td>
+          <td class="px-3 py-2">${r.technician || '-'}</td>
+          <td class="px-3 py-2">${hours}</td>
+          <td class="px-3 py-2 text-gray-500">${doneDate}</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="5" class="text-center text-gray-400 py-4">ยังไม่มีงานที่เสร็จ</td></tr>';
+
+      document.getElementById('reportsModal').classList.remove('hidden');
+    }
+    function closeReports() {
+      document.getElementById('reportsModal').classList.add('hidden');
+    }
+
+    function exportReportExcel() {
+      const list = getRequests();
+      if (!list.length) return alert('ไม่มีข้อมูล');
+
+      // Sheet 1: All jobs
+      const jobs = list.map(r => ({
+        'รหัสงาน': r.id,
+        'วันที่แจ้ง': new Date(r.createdAt).toLocaleString('th-TH'),
+        'ผู้แจ้ง': r.requesterName,
+        'แผนก': r.department,
+        'อุปกรณ์': r.equipment,
+        'รายละเอียด': r.description,
+        'ความเร่งด่วน': r.priority,
+        'สถานะ': r.status,
+        'ช่าง': r.technician || '',
+        'วันที่เสร็จ': r.completedAt ? new Date(r.completedAt).toLocaleString('th-TH') : '',
+        'เวลาที่ใช้ (ชม.)': (r.completedAt && r.createdAt) ? ((new Date(r.completedAt) - new Date(r.createdAt)) / 3600000).toFixed(2) : ''
+      }));
+
+      // Sheet 2: By Tech
+      const techNames = getTechNames();
+      const techRows = [];
+      const allKeys = [...techNames, '(ยังไม่มอบหมาย)'];
+      allKeys.forEach(name => {
+        const jobsOf = list.filter(r => (r.technician || '(ยังไม่มอบหมาย)') === name);
+        if (!jobsOf.length) return;
+        const done = jobsOf.filter(r => r.status === 'เสร็จสิ้น');
+        const hours = done.filter(r => r.completedAt && r.createdAt).map(r => (new Date(r.completedAt) - new Date(r.createdAt)) / 3600000);
+        techRows.push({
+          'ช่าง': name,
+          'งานทั้งหมด': jobsOf.length,
+          'รอรับงาน': jobsOf.filter(r => r.status === 'รอรับงาน').length,
+          'กำลังดำเนินการ': jobsOf.filter(r => r.status === 'กำลังดำเนินการ').length,
+          'เสร็จสิ้น': done.length,
+          'เวลาเฉลี่ย (ชม.)': hours.length ? (hours.reduce((a, b) => a + b, 0) / hours.length).toFixed(2) : '-'
+        });
+      });
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(jobs), 'รายการทั้งหมด');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(techRows), 'สรุปตามช่าง');
+      XLSX.writeFile(wb, `report_repair_${new Date().toISOString().slice(0,10)}.xlsx`);
+      showToast('✅ ส่งออกรายงานเรียบร้อย');
+    }
+
+    // ========== Technician Manager (same as before) ==========
+    function openTechManager() { renderTechTable(); document.getElementById('techManagerModal').classList.remove('hidden'); }
+    function closeTechManager() { document.getElementById('techManagerModal').classList.add('hidden'); populateAllTechSelects(); renderTable(); }
+    function renderTechTable() {
+      const list = getTechnicians() || [];
+      const tbody = document.getElementById('techTableBody');
+      const noMsg = document.getElementById('noTechMsg');
+      tbody.innerHTML = '';
+      if (!list.length) { noMsg.classList.remove('hidden'); return; }
+      noMsg.classList.add('hidden');
+      const settings = getLineSettings();
+      list.forEach((tech, idx) => {
+        const hasToken = settings.tokens && settings.tokens[tech.name];
+        tbody.innerHTML += `<tr class="hover:bg-gray-50">
+          <td class="px-4 py-3 text-gray-500">${idx + 1}</td>
+          <td class="px-4 py-3 font-medium">${tech.name}</td>
+          <td class="px-4 py-3 text-gray-600">${tech.phone || '-'}</td>
+          <td class="px-4 py-3 text-gray-500">${tech.note || '-'}</td>
+          <td class="px-4 py-3"><span class="text-xs px-2 py-1 rounded-full ${hasToken ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'}">${hasToken ? '✓ มี Token' : 'ไม่มี Token'}</span></td>
+          <td class="px-4 py-3"><div class="flex gap-2 justify-center">
+            <button onclick="openEditTech('${tech.id}')" class="text-xs bg-blue-100 text-blue-700 hover:bg-blue-200 px-2.5 py-1 rounded-lg">แก้ไข</button>
+            <button onclick="deleteTechnician('${tech.id}')" class="text-xs bg-red-100 text-red-700 hover:bg-red-200 px-2.5 py-1 rounded-lg">ลบ</button>
+          </div></td>
+        </tr>`;
+      });
+    }
+    function addTechnician() {
+      const name = document.getElementById('newTechName').value.trim();
+      if (!name) return alert('กรุณากรอกชื่อช่าง');
+      const list = getTechnicians() || [];
+      if (list.some(t => t.name === name)) return alert('มีช่างชื่อนี้อยู่แล้ว');
+      list.push({ id: 't' + Date.now(), name, phone: document.getElementById('newTechPhone').value.trim(), note: document.getElementById('newTechNote').value.trim() });
+      saveTechnicians(list);
+      document.getElementById('newTechName').value = '';
+      document.getElementById('newTechPhone').value = '';
+      document.getElementById('newTechNote').value = '';
+      renderTechTable();
+      showToast('✅ เพิ่มช่างเรียบร้อย');
+    }
+    function openEditTech(id) {
+      const tech = (getTechnicians() || []).find(t => t.id === id);
+      if (!tech) return;
+      document.getElementById('editTechId').value = tech.id;
+      document.getElementById('editTechName').value = tech.name;
+      document.getElementById('editTechPhone').value = tech.phone || '';
+      document.getElementById('editTechNote').value = tech.note || '';
+      document.getElementById('editTechModal').classList.remove('hidden');
+    }
+    function closeEditTechModal() { document.getElementById('editTechModal').classList.add('hidden'); }
+    function saveEditTechnician() {
+      const id = document.getElementById('editTechId').value;
+      const newName = document.getElementById('editTechName').value.trim();
+      if (!newName) return alert('กรุณากรอกชื่อช่าง');
+      const list = getTechnicians() || [];
+      const idx = list.findIndex(t => t.id === id);
+      if (idx === -1) return;
+      const oldName = list[idx].name;
+      if (oldName !== newName) {
+        if (list.some(t => t.name === newName && t.id !== id)) return alert('มีช่างชื่อนี้อยู่แล้ว');
+        const requests = getRequests();
+        requests.forEach(r => { if (r.technician === oldName) r.technician = newName; });
+        saveRequests(requests);
+        const settings = getLineSettings();
+        if (settings.tokens && settings.tokens[oldName]) {
+          settings.tokens[newName] = settings.tokens[oldName];
+          delete settings.tokens[oldName];
+          saveLineSettingsToStorage(settings);
+        }
+      }
+      list[idx].name = newName;
+      list[idx].phone = document.getElementById('editTechPhone').value.trim();
+      list[idx].note = document.getElementById('editTechNote').value.trim();
+      saveTechnicians(list);
+      closeEditTechModal();
+      renderTechTable();
+      showToast('✅ แก้ไขข้อมูลช่างเรียบร้อย');
+    }
+    function deleteTechnician(id) {
+      const list = getTechnicians() || [];
+      const tech = list.find(t => t.id === id);
+      if (!tech || !confirm(`ต้องการลบ "${tech.name}" หรือไม่?`)) return;
+      saveTechnicians(list.filter(t => t.id !== id));
+      const settings = getLineSettings();
+      if (settings.tokens && settings.tokens[tech.name]) {
+        delete settings.tokens[tech.name];
+        saveLineSettingsToStorage(settings);
+      }
+      renderTechTable();
+      showToast('🗑️ ลบช่างเรียบร้อย');
+    }
+
+    // ========== LINE ==========
+    function getTokenForTech(techName) {
+      const s = getLineSettings();
+      return (techName && s.tokens && s.tokens[techName]) || s.defaultToken || '';
+    }
+    function buildJobMessage(req) {
+      const e = req.priority === 'สูง' ? '🔴' : req.priority === 'ปานกลาง' ? '🟡' : '🟢';
+      return `🔧 งานซ่อมบำรุงใหม่\n\nรหัสงาน: ${req.id}\nผู้แจ้ง: ${req.requesterName} (${req.department})\nอุปกรณ์/พื้นที่: ${req.equipment}\nรายละเอียด: ${req.description}\nความเร่งด่วน: ${e} ${req.priority}\nช่างผู้รับผิดชอบ: ${req.technician || '-'}\nสถานะ: ${req.status}\n\n⏰ แจ้งเมื่อ: ${new Date().toLocaleString('th-TH')}\nกรุณาดำเนินการตามลำดับความเร่งด่วน`;
+    }
+    async function sendLineNotify(token, message) {
+      if (!token) return { ok: false, message: 'ไม่มี Token' };
+      const proxyUrl = getLineSettings().proxyUrl?.trim();
+      if (proxyUrl) {
+        try {
+          const res = await fetch(proxyUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, message }) });
+          if (res.ok) return { ok: true, message: 'ส่งผ่าน Proxy สำเร็จ' };
+          return { ok: false, message: 'Proxy ผิดพลาด' };
+        } catch { return { ok: false, message: 'เชื่อมต่อ Proxy ไม่ได้' }; }
+      }
+      try {
+        const res = await fetch('https://notify-api.line.me/api/notify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Authorization': 'Bearer ' + token },
+          body: new URLSearchParams({ message })
+        });
+        if (res.ok) return { ok: true, message: 'ส่ง LINE สำเร็จ' };
+        return { ok: false, message: 'LINE API Error' };
+      } catch { return { ok: false, message: 'CORS — ข้อความถูกคัดลอกแล้ว' }; }
+    }
+    async function sendLineForJob(reqId) {
+      const req = getRequests().find(r => r.id === reqId);
+      if (!req) return;
+      const message = buildJobMessage(req);
+      try { await navigator.clipboard.writeText(message); } catch {}
+      const token = getTokenForTech(req.technician);
+      if (!token) { showToast('⚠️ ยังไม่มี Token — คัดลอกข้อความแล้ว'); return; }
+      showToast('กำลังส่ง LINE...');
+      const result = await sendLineNotify(token, message);
+      showToast(result.ok ? '✅ ' + result.message : '⚠️ ' + result.message, result.ok ? 3000 : 5000);
+    }
+    function openLineSettings() {
+      const s = getLineSettings();
+      document.getElementById('lineTokenDefault').value = s.defaultToken || '';
+      document.getElementById('lineProxyUrl').value = s.proxyUrl || '';
+      const container = document.getElementById('techTokenList');
+      container.innerHTML = '';
+      getTechNames().forEach(tech => {
+        const val = (s.tokens && s.tokens[tech]) || '';
+        container.innerHTML += `<div class="flex items-center gap-3">
+          <span class="w-28 text-sm font-medium text-gray-700 shrink-0">${tech}</span>
+          <input type="text" data-tech="${tech}" value="${val}" class="flex-1 px-3 py-2 border rounded-lg font-mono text-sm focus:ring-2 focus:ring-green-400 outline-none" placeholder="Token ของ ${tech}">
+        </div>`;
+      });
+      populateAllTechSelects();
+      document.getElementById('testResult').classList.add('hidden');
+      document.getElementById('lineSettingsModal').classList.remove('hidden');
+    }
+    function closeLineSettings() { document.getElementById('lineSettingsModal').classList.add('hidden'); }
+    function saveLineSettings() {
+      const tokens = {};
+      document.querySelectorAll('#techTokenList input[data-tech]').forEach(i => { if (i.value.trim()) tokens[i.dataset.tech] = i.value.trim(); });
+      saveLineSettingsToStorage({ defaultToken: document.getElementById('lineTokenDefault').value.trim(), proxyUrl: document.getElementById('lineProxyUrl').value.trim(), tokens });
+      closeLineSettings();
+      showToast('✅ บันทึกการตั้งค่า LINE เรียบร้อย');
+    }
+    async function testLineNotify() {
+      const tech = document.getElementById('testTechSelect').value;
+      const token = getTokenForTech(tech) || document.getElementById('lineTokenDefault').value.trim();
+      const el = document.getElementById('testResult');
+      el.classList.remove('hidden');
+      if (!token) { el.className = 'text-sm mt-2 text-red-600'; el.textContent = '❌ กรุณาใส่ Token'; return; }
+      el.className = 'text-sm mt-2 text-gray-600'; el.textContent = 'กำลังส่ง...';
+      const result = await sendLineNotify(token, `✅ ทดสอบระบบแจ้งซ่อม\n${new Date().toLocaleString('th-TH')}`);
+      el.className = result.ok ? 'text-sm mt-2 text-green-600' : 'text-sm mt-2 text-red-600';
+      el.textContent = (result.ok ? '✅ ' : '❌ ') + result.message;
+    }
+
+    // ========== KPIs ==========
+    function renderKPIs() {
+      const list = getRequests();
+      document.getElementById('kpiTotal').textContent = list.length;
+      document.getElementById('kpiPending').textContent = list.filter(r => r.status === 'รอรับงาน').length;
+      document.getElementById('kpiProgress').textContent = list.filter(r => r.status === 'กำลังดำเนินการ').length;
+      const completed = list.filter(r => r.status === 'เสร็จสิ้น' && r.completedAt && r.createdAt);
+      document.getElementById('kpiAvgTime').textContent = completed.length
+        ? (completed.reduce((s, r) => s + (new Date(r.completedAt) - new Date(r.createdAt)) / 3600000, 0) / completed.length).toFixed(1)
+        : '-';
+    }
+
+    // ========== Table with Search ==========
+    let currentAssignId = null, currentStatusId = null;
+
+    function renderTable() {
+      const list = getRequests();
+      const q = (document.getElementById('globalSearch').value || '').trim().toLowerCase();
+      const statusF = document.getElementById('filterStatus').value;
+      const prioF = document.getElementById('filterPriority').value;
+      const techF = document.getElementById('filterTech').value;
+
+      let filtered = list.filter(r => {
+        if (statusF && r.status !== statusF) return false;
+        if (prioF && r.priority !== prioF) return false;
+        if (techF) {
+          if (techF === 'ยังไม่มอบหมาย' && r.technician) return false;
+          if (techF !== 'ยังไม่มอบหมาย' && r.technician !== techF) return false;
+        }
+        if (q) {
+          const hay = [r.id, r.requesterName, r.department, r.equipment, r.description, r.technician, r.status, r.priority]
+            .join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      document.getElementById('resultCount').textContent = `แสดง ${filtered.length} จาก ${list.length} รายการ`;
+
+      const tbody = document.getElementById('taskTableBody');
+      const noMsg = document.getElementById('noTaskMsg');
+      tbody.innerHTML = '';
+      if (!filtered.length) { noMsg.classList.remove('hidden'); return; }
+      noMsg.classList.add('hidden');
+
+      filtered.forEach(req => {
+        const statusClass = req.status === 'รอรับงาน' ? 'status-pending' : req.status === 'กำลังดำเนินการ' ? 'status-progress' : 'status-done';
+        const prioClass = req.priority === 'สูง' ? 'priority-high' : req.priority === 'ปานกลาง' ? 'priority-med' : 'priority-low';
+        const date = new Date(req.createdAt).toLocaleString('th-TH', { day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const imgBtn = (req.images && req.images.length)
+          ? `<button onclick="viewImages('${req.id}')" class="text-blue-500 hover:underline text-xs">ดูรูป (${req.images.length})</button>`
+          : '<span class="text-gray-300 text-xs">-</span>';
+
+        tbody.innerHTML += `<tr class="hover:bg-gray-50">
+          <td class="px-4 py-3 font-mono text-xs font-semibold">${req.id}</td>
+          <td class="px-4 py-3 text-xs text-gray-600 whitespace-nowrap">${date}</td>
+          <td class="px-4 py-3"><div class="font-medium">${req.requesterName}</div><div class="text-xs text-gray-400">${req.department}</div></td>
+          <td class="px-4 py-3 max-w-xs">
+            <div class="font-medium text-gray-800 truncate" title="${req.equipment}">${req.equipment}</div>
+            <div class="text-xs text-gray-500 truncate" title="${req.description}">${req.description}</div>
+            ${imgBtn}
+          </td>
+          <td class="px-4 py-3 ${prioClass} whitespace-nowrap">${req.priority}</td>
+          <td class="px-4 py-3"><span class="inline-block px-2.5 py-1 rounded-full text-xs font-medium ${statusClass}">${req.status}</span></td>
+          <td class="px-4 py-3 text-sm">${req.technician || '<span class="text-gray-300">-</span>'}</td>
+          <td class="px-4 py-3">
+            <div class="flex flex-col gap-1.5 min-w-[120px]">
+              <button onclick="openAssignModal('${req.id}')" class="text-xs bg-orange-100 text-orange-700 hover:bg-orange-200 px-2 py-1.5 rounded-lg font-medium">มอบหมาย</button>
+              <button onclick="openStatusModal('${req.id}')" class="text-xs bg-blue-100 text-blue-700 hover:bg-blue-200 px-2 py-1.5 rounded-lg font-medium">เปลี่ยนสถานะ</button>
+              <button onclick="sendLineForJob('${req.id}')" class="text-xs bg-green-100 text-green-700 hover:bg-green-200 px-2 py-1.5 rounded-lg font-medium">ส่ง LINE</button>
+            </div>
+          </td>
+        </tr>`;
+      });
+    }
+
+    // ========== Assign / Status ==========
+    function openAssignModal(id) {
+      currentAssignId = id;
+      const req = getRequests().find(r => r.id === id);
+      document.getElementById('assignJobId').textContent = id;
+      document.getElementById('assignJobDesc').textContent = req ? `${req.equipment} - ${req.description.substring(0, 60)}...` : '';
+      populateAllTechSelects();
+      if (req?.technician) document.getElementById('assignTechSelect').value = req.technician;
+      document.getElementById('autoSendLine').checked = true;
+      document.getElementById('assignModal').classList.remove('hidden');
+    }
+    function closeAssignModal() { document.getElementById('assignModal').classList.add('hidden'); currentAssignId = null; }
+    async function confirmAssign() {
+      if (!currentAssignId) return;
+      const tech = document.getElementById('assignTechSelect').value;
+      const autoSend = document.getElementById('autoSendLine').checked;
+      const list = getRequests();
+      const idx = list.findIndex(r => r.id === currentAssignId);
+      if (idx === -1) return;
+      list[idx].technician = tech;
+      if (list[idx].status === 'รอรับงาน') list[idx].status = 'กำลังดำเนินการ';
+      saveRequests(list);
+      closeAssignModal();
+      renderKPIs();
+      renderTable();
+      if (autoSend) await sendLineForJob(list[idx].id);
+      else showToast('✅ มอบหมายงานเรียบร้อย');
+    }
+    function openStatusModal(id) {
+      currentStatusId = id;
+      const req = getRequests().find(r => r.id === id);
+      document.getElementById('statusJobId').textContent = id;
+      document.querySelectorAll('input[name="newStatus"]').forEach(r => r.checked = req && r.value === req.status);
+      document.getElementById('statusModal').classList.remove('hidden');
+    }
+    function closeStatusModal() { document.getElementById('statusModal').classList.add('hidden'); currentStatusId = null; }
+    function confirmStatusChange() {
+      if (!currentStatusId) return;
+      const newStatus = document.querySelector('input[name="newStatus"]:checked')?.value;
+      if (!newStatus) return alert('กรุณาเลือกสถานะ');
+      const list = getRequests();
+      const idx = list.findIndex(r => r.id === currentStatusId);
+      if (idx === -1) return;
+      list[idx].status = newStatus;
+      list[idx].completedAt = newStatus === 'เสร็จสิ้น' ? new Date().toISOString() : null;
+      saveRequests(list);
+      closeStatusModal();
+      renderKPIs();
+      renderTable();
+      showToast('✅ เปลี่ยนสถานะเรียบร้อย');
+    }
+    function viewImages(id) {
+      const req = getRequests().find(r => r.id === id);
+      if (!req?.images?.length) return;
+      document.getElementById('imgModalSrc').src = req.images[0];
+      document.getElementById('imgModal').classList.remove('hidden');
+    }
+    function closeImgModal() { document.getElementById('imgModal').classList.add('hidden'); }
+
+    // ========== Excel ==========
+    function exportExcel() {
+      const list = getRequests();
+      if (!list.length) return alert('ไม่มีข้อมูล');
+      const data = list.map(r => ({
+        'รหัสงาน': r.id, 'วันที่แจ้ง': new Date(r.createdAt).toLocaleString('th-TH'),
+        'ผู้แจ้ง': r.requesterName, 'แผนก': r.department, 'อุปกรณ์/พื้นที่': r.equipment,
+        'รายละเอียด': r.description, 'ความเร่งด่วน': r.priority, 'สถานะ': r.status,
+        'ช่างผู้รับผิดชอบ': r.technician || '', 'วันที่เสร็จ': r.completedAt ? new Date(r.completedAt).toLocaleString('th-TH') : ''
+      }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data), 'รายการซ่อม');
+      XLSX.writeFile(wb, `repair_requests_${new Date().toISOString().slice(0,10)}.xlsx`);
+    }
+    function importExcel(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const workbook = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+          const json = XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+          if (!confirm(`พบ ${json.length} รายการ นำเข้าและแทนที่ข้อมูลเดิม?`)) return;
+          saveRequests(json.map((row, i) => ({
+            id: row['รหัสงาน'] || `IMP-${Date.now()}-${i}`,
+            requesterName: row['ผู้แจ้ง'] || '', department: row['แผนก'] || '',
+            equipment: row['อุปกรณ์/พื้นที่'] || '', description: row['รายละเอียด'] || '',
+            priority: row['ความเร่งด่วน'] || 'ปานกลาง', status: row['สถานะ'] || 'รอรับงาน',
+            technician: row['ช่างผู้รับผิดชอบ'] || '', images: [],
+            createdAt: row['วันที่แจ้ง'] ? new Date(row['วันที่แจ้ง']).toISOString() : new Date().toISOString(),
+            completedAt: row['วันที่เสร็จ'] ? new Date(row['วันที่เสร็จ']).toISOString() : null, notes: ''
+          })));
+          renderKPIs(); renderTable();
+          showToast('✅ นำเข้าสำเร็จ');
+        } catch { alert('ไฟล์ไม่ถูกต้อง'); }
+      };
+      reader.readAsArrayBuffer(file);
+      e.target.value = '';
+    }
+
+    checkAuth();
+  </script>
+</body>
+</html>
